@@ -1,0 +1,101 @@
+{
+  "roles": [
+    {
+      "name": "owner",
+      "label": "Owner",
+      "description": "Billing, organization deletion, and all admin privileges.",
+      "permissions": [
+        "org:read", "org:write", "org:delete", "billing:read", "billing:write",
+        "member:read", "member:write", "member:invite",
+        "project:read", "project:write", "project:delete",
+        "dataset:read", "dataset:write", "dataset:confirm",
+        "model:read", "model:write", "model:publish",
+        "scenario:read", "scenario:write",
+        "run:read", "run:create", "run:cancel",
+        "report:read", "report:export", "report:share",
+        "comment:write", "approval:decide",
+        "audit:read", "audit:export",
+        "integration:read", "integration:write",
+        "copilot:use"
+      ]
+    },
+    {
+      "name": "admin",
+      "label": "Admin",
+      "description": "Manage members, integrations, policies, and projects.",
+      "permissions": [
+        "org:read", "org:write", "billing:read",
+        "member:read", "member:write", "member:invite",
+        "project:read", "project:write", "project:delete",
+        "dataset:read", "dataset:write", "dataset:confirm",
+        "model:read", "model:write", "model:publish",
+        "scenario:read", "scenario:write",
+        "run:read", "run:create", "run:cancel",
+        "report:read", "report:export", "report:share",
+        "comment:write", "approval:decide",
+        "audit:read", "audit:export",
+        "integration:read", "integration:write",
+        "copilot:use"
+      ]
+    },
+    {
+      "name": "model_builder",
+      "label": "Model Builder",
+      "description": "Create and edit models, datasets, and scenarios.",
+      "permissions": [
+        "org:read", "member:read",
+        "project:read", "project:write",
+        "dataset:read", "dataset:write", "dataset:confirm",
+        "model:read", "model:write", "model:publish",
+        "scenario:read", "scenario:write",
+        "run:read", "run:create", "run:cancel",
+        "report:read", "report:export",
+        "comment:write",
+        "copilot:use"
+      ]
+    },
+    {
+      "name": "analyst",
+      "label": "Analyst",
+      "description": "Run simulations and view authorized results.",
+      "permissions": [
+        "org:read", "member:read",
+        "project:read",
+        "dataset:read",
+        "model:read",
+        "scenario:read", "scenario:write",
+        "run:read", "run:create", "run:cancel",
+        "report:read", "report:export",
+        "comment:write",
+        "copilot:use"
+      ]
+    },
+    {
+      "name": "viewer",
+      "label": "Viewer",
+      "description": "Read-only access to granted projects and approved reports.",
+      "permissions": [
+        "org:read",
+        "project:read",
+        "dataset:read",
+        "model:read",
+        "scenario:read",
+        "run:read",
+        "report:read"
+      ]
+    },
+    {
+      "name": "auditor",
+      "label": "Auditor",
+      "description": "Read-only access to audit events and approved artifacts.",
+      "permissions": [
+        "org:read",
+        "member:read",
+        "project:read",
+        "run:read",
+        "report:read",
+        "audit:read", "audit:export"
+      ]
+    }
+  ]
+}

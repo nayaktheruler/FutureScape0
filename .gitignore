@@ -1,0 +1,56 @@
+# Dependencies
+node_modules/
+apps/web/node_modules/
+apps/api/.venv/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ruff_cache/
+*.tsbuildinfo
+
+# Build outputs
+dist/
+build/
+.next/
+apps/web/.next/
+apps/web/.next-dev/
+apps/web/out/
+
+# Environment & secrets (NEVER commit real credentials)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.secret
+firebase-service-account.json
+*service-account*.json
+
+# Local runtime data, ML artifacts & backups
+data/
+storage/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite3
+*.joblib
+
+# Logs & temporary files
+*.log
+*.tmp
+*.bak
+*.orig
+coverage/
+htmlcov/
+.coverage
+
+# OS & editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

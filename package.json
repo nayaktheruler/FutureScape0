@@ -1,0 +1,23 @@
+{
+  "name": "futurescape",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Futurescape — AI Reality Simulator & Startup Decision Intelligence Platform",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:worker": "node scripts/dev.mjs --worker",
+    "dev:api": "node scripts/dev.mjs --api-only",
+    "dev:web": "node scripts/dev.mjs --web-only",
+    "health": "node scripts/dev.mjs --check",
+    "build": "npm --prefix apps/web run build",
+    "migrate": "node scripts/dev.mjs --migrate",
+    "test": "node scripts/dev.mjs --test",
+    "backup:db": "apps/api/.venv/Scripts/python.exe scripts/backup_db.py backup",
+    "audit:sys": "apps/api/.venv/Scripts/python.exe scripts/audit_system.py",
+    "postinstall": "node scripts/dev.mjs --ensure-deps"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
