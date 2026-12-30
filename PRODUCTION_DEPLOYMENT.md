@@ -1,104 +1,122 @@
-# Futurescape — Production Deployment Guide
+# Futurescape — Docker-Free Production Deployment Guide (Vercel + Native Cloud)
 
-> **Notice:** Do **not** deploy to production without explicit owner sign-off and completion of the pre-launch checklist below.
-
----
-
-## 1. Recommended Production Topology
-- **Edge / TLS Proxy:** Nginx, Caddy, or cloud ALB terminating HTTPS (TLS 1.2+), adding CSP header, forwarding `X-Forwarded-For` and `X-Forwarded-Proto`.
-- **Frontend:** Next.js `15.5` production server (`npm --prefix apps/web run build && npm --prefix apps/web run start`) behind CDN/edge.
-- **Backend API:** FastAPI via Uvicorn/Gunicorn (`--workers 2–4`, **no** `--reload`), `APP_ENV=production`.
-- **Worker:** Dedicated `apps/worker/worker.py` container (`RUN_SYNC_DEV_FALLBACK=false`, `read_only: true`, CPU/RAM limits in `infra/docker-compose.yml`).
-- **Database:** Managed PostgreSQL 16 (`DATABASE_URL=postgresql+psycopg://...`). Do not run multi-replica SQLite in production.
-- **Queue / Cache:** Redis 7 (`REDIS_URL=redis://...`) with AOF persistence.
-- **Object Storage:** Private AWS S3 bucket (`STORAGE_BACKEND=s3`, block all public access, AES-256 encryption, presigned GET URLs).
+Futurescape runs **100% without Docker or Docker Compose**, locally and in production.
 
 ---
 
-## 2. Production Environment Variables Checklist (Placeholders Only)
-Generate fresh production secrets — never reuse development credentials:
+## 1. Recommended Production Architecture (No Docker)
 
+| Layer | Recommended Host | Root / Entrypoint | Notes |
+| --- | --- | --- | --- |
+| **Frontend (`apps/web`)** | **Vercel** (`Next.js 15.5`) | Root Directory: `apps/web` | Native Vercel build (`apps/web/vercel.json`) |
+| **Backend API (`apps/api`)** | **Render / Railway / Fly.io / VM** (native Python 3.11) | `uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 2` | Full NumPy/Pandas/SciPy/scikit-learn/ReportLab stack exceeds Vercel's 250 MB Python serverless limit |
+| **Background Worker (`apps/worker`)** | Managed Background Worker service (same host) | `python apps/worker/worker.py` | Consumes Redis queue or polls DB for `QUEUED` jobs; keeps API responsive |
+| **Database** | Managed **PostgreSQL 16** (Neon / Supabase / Render PG / RDS) | `DATABASE_URL=postgresql+psycopg://...` | Run `alembic upgrade head` on release |
+| **Queue & Cache** | Managed **Redis 7** (Upstash / Redis Cloud / Render Key Value) | `REDIS_URL=rediss://...` | Optional in small deployments (`RUN_SYNC_DEV_FALLBACK=false` when worker runs) |
+| **Private File Storage** | **AWS S3** (private bucket, AES-256, presigned GET URLs) | `STORAGE_BACKEND=s3` | Never expose AWS keys to Vercel/browser |
+| **Authentication** | **Firebase Auth** (`futurescape-74116`) + Backend JWT | `NEXT_PUBLIC_FIREBASE_*` + `FIREBASE_PROJECT_ID` | Add your Vercel production domain to Firebase Authorized Domains |
+
+> **Why not run the full FastAPI backend on Vercel Serverless?**  
+> A minimal ASGI entry point is provided at `apps/api/api/index.py` for reference/lightweight forks, **but** Vercel Python serverless functions enforce a 250 MB unzipped bundle limit and an ephemeral filesystem with no persistent background workers. Because FutureScape uses `numpy`, `pandas`, `scipy`, `scikit-learn`, `reportlab`, `openpyxl`, `firebase-admin`, and `boto3`, deploying `apps/api` on a native Python service (Render/Railway/VM) preserves 100% of simulation, ML, and PDF features with zero degradation.
+
+---
+
+## 2. Vercel Frontend Deployment (`apps/web`)
+
+1. Import GitHub repository `https://github.com/nayaktheruler/FutureScape0` into Vercel.
+2. Set **Root Directory** to `apps/web`.
+3. Framework Preset: **Next.js** (automatically reads `apps/web/vercel.json`).
+4. Add **public-only** environment variables in Vercel Project Settings:
+   - `NEXT_PUBLIC_API_BASE_URL` = `https://<your-fastapi-api-domain>`
+   - `NEXT_PUBLIC_FIREBASE_API_KEY`
+   - `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
+   - `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
+   - `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`
+   - `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
+   - `NEXT_PUBLIC_FIREBASE_APP_ID`
+   - `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID`
+5. Never put `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `STRIPE_SECRET_KEY`, `AWS_SECRET_ACCESS_KEY`, `DATABASE_URL`, or `JWT_SECRET_KEY` in Vercel frontend env vars!
+6. Deploy from branch **`main`**.
+
+---
+
+## 3. Native Backend API Deployment (Render / Railway / VM — Zero Docker)
+
+**Build Command:**
+```bash
+pip install -r apps/api/requirements.txt
+```
+
+**Release / Migration Command:**
+```bash
+cd apps/api && alembic upgrade head
+```
+
+**Start Command (API):**
+```bash
+cd apps/api && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 2
+```
+
+**Start Command (Background Worker — separate service):**
+```bash
+python apps/worker/worker.py
+```
+
+**Backend Environment Variables (Placeholders Only):**
 ```bash
 APP_ENV=production
-CORS_ORIGINS=https://app.yourdomain.com
-JWT_SECRET_KEY=<64+ char random secret via secrets.token_urlsafe(48)>
+CORS_ORIGINS=https://<your-vercel-app>.vercel.app
+CORS_ORIGIN_REGEX=https://.*\.vercel\.app
+JWT_SECRET_KEY=<64+ char random secret>
 JWT_ALGORITHM=HS256
 JWT_EXPIRE_MINUTES=60
 
-DATABASE_URL=postgresql+psycopg://futurescape:<STRONG_PASSWORD>@<DB_HOST>:5432/futurescape
-REDIS_URL=redis://<REDIS_HOST>:6379/0
+DATABASE_URL=postgresql+psycopg://<USER>:<PASSWORD>@<HOST>:5432/<DB>
+REDIS_URL=rediss://<USER>:<PASSWORD>@<HOST>:6379/0
 RUN_SYNC_DEV_FALLBACK=false
 
 STORAGE_BACKEND=s3
 AWS_REGION=<REGION>
-AWS_S3_BUCKET=<PRIVATE_BUCKET_NAME>
+AWS_S3_BUCKET=<PRIVATE_BUCKET>
 AWS_ACCESS_KEY_ID=<IAM_KEY>
 AWS_SECRET_ACCESS_KEY=<IAM_SECRET>
 AWS_S3_PRESIGN_EXPIRE_SECONDS=900
 
 FIREBASE_PROJECT_ID=futurescape-74116
-FIREBASE_CREDENTIALS_PATH=/run/secrets/firebase-service-account.json
+FIREBASE_CREDENTIALS_PATH=<optional path to service account JSON>
 
-# AI Copilot (optional — backend only)
 GEMINI_API_KEY=<OPTIONAL>
 ANTHROPIC_API_KEY=<OPTIONAL>
 OPENAI_API_KEY=<OPTIONAL>
+STRIPE_SECRET_KEY=<OPTIONAL_sk_live>
+STRIPE_WEBHOOK_SECRET=<OPTIONAL_whsec>
 
-# Billing (required before live payments)
-STRIPE_SECRET_KEY=<sk_live_...>
-STRIPE_WEBHOOK_SECRET=<whsec_...>
-
-# Market Data (commercial license required!)
 MARKET_DATA_PROVIDER=auto
-TWELVEDATA_API_KEY=<LICENSED_KEY>
-ALPHAVANTAGE_API_KEY=<LICENSED_KEY>
-TRUEDATA_API_KEY=<LICENSED_KEY>
-
-# Frontend (public only — NEVER place server secrets here)
-NEXT_PUBLIC_API_BASE_URL=https://api.yourdomain.com
-NEXT_PUBLIC_FIREBASE_API_KEY=<PUBLIC_KEY>
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=futurescape-74116.firebaseapp.com
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=futurescape-74116
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=futurescape-74116.firebasestorage.app
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=577435254253
-NEXT_PUBLIC_FIREBASE_APP_ID=<PUBLIC_APP_ID>
+TWELVEDATA_API_KEY=<OPTIONAL_LICENSED>
+ALPHAVANTAGE_API_KEY=<OPTIONAL_LICENSED>
+TRUEDATA_API_KEY=<OPTIONAL_LICENSED>
 ```
 
 ---
 
-## 3. Pre-Launch Security & Config Checklist
-- [ ] Replace all dev API keys, JWT secrets, and DB passwords; rotate any secret ever pasted in chat/logs.
-- [ ] Set `APP_ENV=production` (enables `Strict-Transport-Security`, disables dev verification/reset token fields, triggers startup warnings if JWT secret is weak or CORS is `*`).
-- [ ] Configure **Firebase Console (`futurescape-74116`)**:
-  - Enable **Phone** sign-in provider under `Authentication → Sign-in method`.
-  - Add production domain under `Authentication → Settings → Authorized domains` (keep `localhost` for dev only or use a separate staging Firebase project).
-  - Configure billing (Blaze plan) & SMS region policy for real OTP delivery.
-  - Mount Firebase Admin service-account JSON for `check_revoked=True`.
-- [ ] Gate `POST /v1/billing/plan` behind verified Stripe Checkout & webhook signature verification (`STRIPE_WEBHOOK_SECRET`).
-- [ ] Clean up any legacy test/demo rows or disable `/v1/auth/demo-session` if unwanted on public production.
-- [ ] Configure reverse-proxy HTTPS redirect + CSP header allowing Firebase Auth & reCAPTCHA origins.
-- [ ] Set up automated daily PostgreSQL backups (`pg_dump`) + S3 versioning + tested restore drill.
-- [ ] Plan `next` 15 → 16 upgrade to resolve transitive `postcss` build-time advisory.
+## 4. Background Worker Strategy (`apps/worker/worker.py`)
+- **Recommended:** Dedicated managed Python background worker running `python apps/worker/worker.py` (supports both Redis `BLPOP` queue and PostgreSQL `QUEUED` polling fallback).
+- **Alternative (low traffic):** Set `RUN_SYNC_DEV_FALLBACK=true` only on small staging instances (not recommended for >5k Monte Carlo iterations or concurrent ML training).
+- **Note on Vercel Cron Jobs:** Vercel Cron can hit authenticated HTTPS endpoints on a schedule (e.g., risk alert evaluation or market snapshot refresh), but cannot replace long-running ML training or high-iteration Monte Carlo workers due to function execution timeouts.
 
 ---
 
-## 4. Docker Compose Deployment Commands
-```bash
-# 1. Validate compose file
-docker compose -f infra/docker-compose.yml config
+## 5. Firebase Console Checklist
+1. Open **Firebase Console → `futurescape-74116` → Authentication → Settings → Authorized domains**.
+2. Add your deployed **Vercel domain** (e.g., `futurescape0.vercel.app`).
+3. Enable **Phone** under `Authentication → Sign-in method` for live SMS OTP.
+4. For production real SMS delivery, enable Blaze billing and configure SMS region allowlist.
 
-# 2. Build & start stack
-docker compose -f infra/docker-compose.yml up -d --build
+---
 
-# 3. Run Alembic database migrations inside API container
-docker compose -f infra/docker-compose.yml exec api alembic upgrade head
-
-# 4. Verify live health
-curl -f https://api.yourdomain.com/api/health
+## 6. Local Development (No Docker Required)
+```powershell
+npm install
+npm run dev
 ```
-
----
-
-## 5. Graceful Shutdown & Rollback
-- **Graceful shutdown:** FastAPI `lifespan` disposes the SQLAlchemy engine cleanly on `SIGTERM` (`engine.dispose()`), emitting structured JSON `{"event": "shutdown", "status": "clean"}`.
-- **Rollback:** Keep previous Docker image tag; roll back container image first. Only run `alembic downgrade` if a migration is reversible and verified against a backup.
+Runs FastAPI (`http://127.0.0.1:8000`) + Next.js (`http://localhost:3000` or `3001`) + SQLite WAL (`data/futurescape.db`) natively with zero Docker.

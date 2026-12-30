@@ -11,10 +11,12 @@ __pycache__/
 .ruff_cache/
 *.tsbuildinfo
 
-# Build outputs
+# Build outputs & Vercel metadata
 dist/
 build/
 .next/
+.vercel/
+apps/web/.vercel/
 apps/web/.next/
 apps/web/.next-dev/
 apps/web/out/
