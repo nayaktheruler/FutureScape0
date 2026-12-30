@@ -16,7 +16,7 @@ Futurescape runs **100% without Docker or Docker Compose**, locally and in produ
 | **Private File Storage** | **AWS S3** (private bucket, AES-256, presigned GET URLs) | `STORAGE_BACKEND=s3` | Never expose AWS keys to Vercel/browser |
 | **Authentication** | **Firebase Auth** (`futurescape-74116`) + Backend JWT | `NEXT_PUBLIC_FIREBASE_*` + `FIREBASE_PROJECT_ID` | Add your Vercel production domain to Firebase Authorized Domains |
 
-> **Why not run the full FastAPI backend on Vercel Serverless?**  
+> **Why not run the full FastAPI backend on Vercel Serverless?**
 > A minimal ASGI entry point is provided at `apps/api/api/index.py` for reference/lightweight forks, **but** Vercel Python serverless functions enforce a 250 MB unzipped bundle limit and an ephemeral filesystem with no persistent background workers. Because FutureScape uses `numpy`, `pandas`, `scipy`, `scikit-learn`, `reportlab`, `openpyxl`, `firebase-admin`, and `boto3`, deploying `apps/api` on a native Python service (Render/Railway/VM) preserves 100% of simulation, ML, and PDF features with zero degradation.
 
 ---
@@ -24,8 +24,8 @@ Futurescape runs **100% without Docker or Docker Compose**, locally and in produ
 ## 2. Vercel Frontend Deployment (`apps/web`)
 
 1. Import GitHub repository `https://github.com/nayaktheruler/FutureScape0` into Vercel.
-2. Set **Root Directory** to `apps/web`.
-3. Framework Preset: **Next.js** (automatically reads `apps/web/vercel.json`).
+2. Set **Root Directory** to `apps/web` *(required to prevent `[NEXT_NO_VERSION]`, since root `package.json` is the monorepo task runner and `next` lives in `apps/web/package.json`)*.
+3. Framework Preset: **Next.js** • Node.js Version: **22.x** • Build Command: `npm run build` • Install Command: `npm install` • Output Directory: *Next.js default* (automatically reads `apps/web/vercel.json`; do **not** add a conflicting root `vercel.json`).
 4. Add **public-only** environment variables in Vercel Project Settings:
    - `NEXT_PUBLIC_API_BASE_URL` = `https://<your-fastapi-api-domain>`
    - `NEXT_PUBLIC_FIREBASE_API_KEY`
